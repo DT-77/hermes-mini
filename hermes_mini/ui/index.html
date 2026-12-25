@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hermes Mini</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffd60a'/%3E%3Cpath d='M9 7v18M23 7v18M9 16h14' stroke='%230a0a0b' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+
+<header>
+  <button id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+  <h1>Hermes Mini</h1>
+  <p id="status" role="status">Connecting</p>
+</header>
+
+<nav id="side" aria-label="Chats and memory">
+  <button id="new" type="button">New chat</button>
+  <div id="views">
+    <button type="button" data-view="chats" aria-pressed="true">Chats</button>
+    <button type="button" data-view="facts" aria-pressed="false">Facts</button>
+    <button type="button" data-view="skills" aria-pressed="false">Skills</button>
+    <button type="button" data-view="search" aria-pressed="false">Search</button>
+  </div>
+  <div id="panel"></div>
+</nav>
+
+<main>
+  <div id="log" role="log" aria-label="Chat"></div>
+  <form id="form">
+    <label for="input" class="unseen">Message</label>
+    <textarea id="input" rows="2" placeholder="Ask for something" autofocus></textarea>
+    <button id="send" type="submit">Send</button>
+  </form>
+</main>
+
+</body>
+</html>

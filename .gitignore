@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+dist/
+.env
+
+# What the agent keeps, and the folder it works in
+mini_home/
+workspace/
