@@ -49,7 +49,8 @@ class Skills:
         found: dict[str, dict[str, Any]] = {}
         for skill_md in sorted(self.root.rglob("SKILL.md")):
             try:
-                text = skill_md.read_text(encoding="utf-8")
+                # Some editors put a mark at the start, or save the file in another encoding.
+                text = skill_md.read_text(encoding="utf-8-sig", errors="replace")
             except OSError as exc:
                 logger.warning("cannot read %s: %s", skill_md, exc)
                 continue

@@ -65,11 +65,12 @@ class Script:
         ]
         done = sum(1 for m in turn if m["role"] == "assistant")
         text, calls = steps[done] if done < len(steps) else (self._ending(turn), [])
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=text, tool_calls=[
+        message = SimpleNamespace(content=text, tool_calls=[
             SimpleNamespace(id=f"demo-{len(messages)}-{n}", type="function",
                             function=SimpleNamespace(name=name, arguments=json.dumps(args)))
             for n, (name, args) in enumerate(calls)
-        ]))])
+        ])
+        return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason="stop")], usage=None)
 
     @staticmethod
     def _ending(turn: list[dict[str, Any]]) -> str:

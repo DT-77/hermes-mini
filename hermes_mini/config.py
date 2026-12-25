@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
-DEFAULT_MODEL = "qwen3:8b"
+DEFAULT_MODEL = "qwen3.5:9b"
 
 # Tools you may allow once and for all. run_shell is left out on purpose: a command
 # always needs a yes.
@@ -60,7 +60,6 @@ class Config:
     base_url: str = DEFAULT_BASE_URL
     api_key: str = "not-needed"
     model: str = DEFAULT_MODEL
-    temperature: float = 0.7
 
     # home holds the agent's own database and skills. workspace is the only folder its
     # file tools may touch.
@@ -79,7 +78,9 @@ class Config:
     enable_shell: bool = False
     shell_timeout: float = 60.0
 
-    max_read_bytes: int = 200_000
+    # One tool result may be this many characters long. It has to leave room for the rest of the
+    # chat. A page full of numbers takes one token per character, and small models have about 16,000.
+    max_result: int = 12_000
 
     @property
     def db_path(self) -> Path:
@@ -98,7 +99,6 @@ class Config:
             base_url=base_url,
             api_key=_api_key(base_url),
             model=os.environ.get("HERMES_MINI_MODEL", DEFAULT_MODEL),
-            temperature=_number("HERMES_MINI_TEMPERATURE", 0.7),
             home=home.expanduser().resolve(),
             workspace=workspace.expanduser().resolve(),
             max_tool_rounds=int(_number("HERMES_MINI_MAX_TOOL_ROUNDS", 8)),
@@ -107,7 +107,7 @@ class Config:
             dont_ask=_dont_ask(),
             enable_shell=_flag("HERMES_MINI_ENABLE_SHELL"),
             shell_timeout=_number("HERMES_MINI_SHELL_TIMEOUT", 60),
-            max_read_bytes=int(_number("HERMES_MINI_MAX_READ_BYTES", 200_000)),
+            max_result=max(1_000, int(_number("HERMES_MINI_MAX_RESULT", 12_000))),
         )
         cfg.skills_dir.mkdir(parents=True, exist_ok=True)
         cfg.workspace.mkdir(parents=True, exist_ok=True)

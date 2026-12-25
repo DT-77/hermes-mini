@@ -22,6 +22,8 @@ from urllib.parse import quote, urljoin, urlsplit
 
 import truststore
 
+from . import __version__
+
 REDIRECTS = {301, 302, 303, 307, 308}
 # Some IPv6-only networks wrap public IPv4 addresses in this range.
 WRAPPED_IPV4 = ipaddress.ip_network("64:ff9b::/96")
@@ -56,6 +58,16 @@ def is_public(address: str) -> bool:
     return ip.is_global and not ip.is_multicast
 
 
+def _private_at_sight(host: str) -> bool:
+    """Whether the address itself shows that it is private. A name has to be looked up first."""
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        return not is_public(host)
+    except ValueError:
+        return False
+
+
 def _odd_number(host: str) -> bool:
     """127.0.0.1 can also be written as 127.1, 2130706433 or 0x7f000001. Nobody needs those."""
     last = host.rstrip(".").rsplit(".", 1)[-1]
@@ -79,6 +91,8 @@ def split_url(url: str) -> tuple[str, int, bool, str]:
         raise Blocked("only http and https addresses can be opened")
     if not parts.hostname or parts.username or parts.password or _odd_number(parts.hostname):
         raise Blocked("that is not a plain web address")
+    if _private_at_sight(parts.hostname):
+        raise Blocked(f"{parts.hostname} is on this computer or a private network")
     secure = parts.scheme == "https"
     path = quote(parts.path or "/", safe="/%:@!$&'()*+,;=~-._")
     if parts.query:
@@ -126,7 +140,7 @@ def _get(url: str, max_bytes: int, deadline: float) -> tuple[Page, str | None]:
             sock = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT).wrap_socket(sock, server_hostname=host)
         connection.sock = sock
         connection.request("GET", path, headers={
-            "User-Agent": "hermes-mini/2.0", "Accept": "text/*, */*;q=0.5",
+            "User-Agent": f"hermes-mini/{__version__}", "Accept": "text/*, */*;q=0.5",
             "Accept-Encoding": "identity", "Connection": "close",
         })
         response = connection.getresponse()
@@ -152,7 +166,7 @@ def _get(url: str, max_bytes: int, deadline: float) -> tuple[Page, str | None]:
         sock.close()
 
 
-def fetch(url: str, max_bytes: int = 100_000, timeout: float = 30.0, max_redirects: int = 5) -> Page:
+def fetch(url: str, max_bytes: int = 1_000_000, timeout: float = 30.0, max_redirects: int = 5) -> Page:
     deadline = time.monotonic() + timeout
     for _ in range(max_redirects + 1):
         page, location = _get(url, max_bytes, deadline)

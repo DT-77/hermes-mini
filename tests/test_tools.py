@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 from dataclasses import replace
 
@@ -60,10 +61,26 @@ def test_hidden_parts_of_files_cannot_be_written(tools, cfg):
     assert "colon" in tools.dispatch("write_file", {"path": "a.txt:hidden", "content": "x"})
 
 
-def test_a_long_file_is_cut_short(tools, cfg):
-    (cfg.workspace / "long.txt").write_text("x" * 500)
-    out = tools.dispatch("read_file", {"path": "long.txt", "max_bytes": 100})
-    assert out.count("x") == 101 and out.endswith("[cut short]")  # 100 and the one in .txt
+def test_a_long_file_comes_in_parts(cfg, store, tmp_path):
+    lines = [f"line {n} of the file" for n in range(1, 301)]
+    (cfg.workspace / "long.txt").write_text("\n".join(lines))
+    tools = build_registry(replace(cfg, max_result=2_000), store, Skills(tmp_path / "s"))
+    start, read = 1, []
+    while start:
+        out = tools.dispatch("read_file", {"path": "long.txt", "start_line": start})
+        assert len(out) <= 2_000
+        read += re.findall(r"line \d+ of the file", out)
+        go_on = re.search(r"Go on with start_line=(\d+)\.$", out)
+        start = int(go_on[1]) if go_on else None
+    assert read == lines and "of 300]" in out
+    assert "only 300 lines" in tools.dispatch("read_file", {"path": "long.txt", "start_line": 301})
+
+
+def test_only_text_is_read(tools, cfg):
+    (cfg.workspace / "photo.jpg").write_bytes(b"\xff\xd8\0\0")
+    (cfg.workspace / "empty.txt").write_text("")
+    assert tools.dispatch("read_file", {"path": "photo.jpg"}) == "ERROR: that is not a text file"
+    assert tools.dispatch("read_file", {"path": "empty.txt"}) == "file: empty.txt\ncontents follow:\n"
 
 
 def test_replies_use_short_paths(tools, cfg):
@@ -115,10 +132,31 @@ def test_the_check_says_what_will_happen(tools, cfg, monkeypatch):
     assert tools.check("write_file", {"path": "new.txt", "content": ""}) == (True, "This makes a new file, new.txt.")
     assert tools.check("write_file", {"path": "old.txt", "content": ""})[1] == "This replaces old.txt, which is already there (5 bytes)."
     assert tools.check("http_get", {"url": "https://example.com/a?b"}) == (True, "This sends the whole address to example.com.")
-    assert tools.check("http_get", {"url": "file:///etc/passwd"})[0] is False
+    for url in ("file:///etc/passwd", "http://192.168.1.1/", "http://[::1]/", "http://localhost:3000/"):
+        assert tools.check("http_get", {"url": url})[0] is False  # these can never work, so nobody is asked
     tools.dispatch("memory_write", {"text": "likes tea", "key": "drink"})
     assert tools.check("memory_write", {"text": "likes coffee", "key": "drink"}) == (True, "This replaces an older fact: likes tea")
     assert tools.check("memory_write", {"text": " "})[0] is False
+
+
+def test_a_web_page_arrives_as_text(tools, monkeypatch):
+    def page(url, kind="text/html; charset=utf-8", text=PAGE):
+        return netguard.Page(url=url, status=200, content_type=kind, text=text, truncated=False)
+
+    monkeypatch.setattr(netguard, "fetch", page)
+    out = tools.dispatch("http_get", {"url": "https://example.com/"})
+    assert out.endswith("---\nPrices\nPosters & badges\nposter 11.00\nbadge 2.40\nAsk us.\nfirst line\nsecond line")
+    monkeypatch.setattr(netguard, "fetch", lambda url: page(url, "text/plain", "a <b> c"))
+    assert tools.dispatch("http_get", {"url": "https://example.com/"}).endswith("---\na <b> c")
+    monkeypatch.setattr(netguard, "fetch", lambda url: page(url, "application/pdf", "%PDF\0"))
+    assert "not a text page but application/pdf" in tools.dispatch("http_get", {"url": "https://example.com/"})
+
+
+PAGE = """<!doctype html><html><head><title>Prices</title><style>p { color: red }</style>
+<script>if (1 < 2) { send("notes") }</script></head><body><!-- a note nobody sees --><h1>Posters &amp;
+  badges</h1><table><tr><td>poster</td><td>11.00</td></tr><tr><td>badge</td><td>2.40</td></tr></table>
+<p>Ask <b>us</b>.</p><pre><b>first</b> line
+second line</pre><script>more()</script></body></html>"""
 
 
 def test_facts_can_be_found_again(tools):

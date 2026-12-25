@@ -22,9 +22,11 @@ def tool_call(name: str, args: dict | str, cid: str = "c1"):
     return SimpleNamespace(id=cid, type="function", function=SimpleNamespace(name=name, arguments=arguments))
 
 
-def reply(content: str = "", *calls):
+def reply(content: str = "", *calls, finish: str = "stop", tokens: int | None = None):
+    """What a model's server sends back. tokens is how much of the chat it says it has seen."""
     message = SimpleNamespace(content=content, tool_calls=list(calls))
-    return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+    usage = SimpleNamespace(prompt_tokens=tokens) if tokens else None
+    return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason=finish)], usage=usage)
 
 
 class StandIn:

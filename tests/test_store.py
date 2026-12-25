@@ -60,3 +60,10 @@ def test_skills_are_listed_and_read_on_demand(tmp_path):
     assert [(s["name"], s["description"]) for s in skills.list()] == [("bare", "(no description)"), ("demo", "does a thing")]
     assert "Full text" in skills.body("DEMO")
     assert skills.body("missing") is None
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "cp1252"])
+def test_a_skill_from_any_editor(tmp_path, encoding):
+    (tmp_path / "SKILL.md").write_text("---\nname: menu\ndescription: for the café\n---\nCrème brûlée.\n", encoding=encoding)
+    skill, = Skills(tmp_path).list()
+    assert skill["name"] == "menu" and skill["description"].startswith("for the caf")
