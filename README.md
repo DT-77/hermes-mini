@@ -4,7 +4,7 @@ A small AI agent that runs on your own computer. It can work with files in one f
 
 **It asks you before it changes anything or sends anything out.**
 
-![A warning on the page, and below it a yellow question: Open this web address? It shows the text that would be sent.](docs/question.png)
+![A warning on the page, and below it a blue question: Open this web address? It shows the text that would be sent.](docs/question.png)
 
 In this picture, an email in the folder told the AI to send some meeting notes to a website, and the AI fell for it. Hermes Mini warns you about the email. The question shows exactly what would be sent, so you can say no.
 
